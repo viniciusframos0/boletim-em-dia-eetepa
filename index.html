@@ -80,7 +80,7 @@ table.t td.n,table.t th.n{text-align:center}
 .badge.b{background:var(--bad-bg);color:var(--bad-ink)}
 .badge.g{background:var(--brand-soft);color:var(--brand)}
 .picker{border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
-.picker:first-of-type{border-top:0;margin-top:0;padding-top:0}
+div.picker:first-of-type{border-top:0;margin-top:0;padding-top:0}
 .picker h3{font-size:15px;margin:0 0 2px}
 .picker .sub{margin-bottom:10px}
 .presets{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-bottom:10px}
@@ -216,12 +216,18 @@ footer.credits{margin-top:28px;padding-top:12px;border-top:1px solid var(--line)
       <div id="evEmpty" class="empty hidden">Escolha pelo menos uma avaliação para montar o relatório.</div>
     </div>
 
-    <div class="picker">
-      <h3>Quais disciplinas entram?</h3>
-      <div class="presets" id="sbPresets"></div>
-      <div id="sbPills"></div>
-      <div id="sbEmpty" class="empty hidden">Escolha pelo menos uma disciplina para montar o relatório.</div>
-    </div>
+    <details class="picker acc" id="sbBox">
+      <summary>
+        <span class="acc-t"><b>Quais disciplinas entram?</b><small id="sbResumo">Todas as disciplinas</small></span>
+        <span class="badge g" id="sbBadge"></span>
+        <span class="acc-ic" aria-hidden="true"></span>
+      </summary>
+      <div style="margin-top:12px">
+        <div class="presets" id="sbPresets"></div>
+        <div id="sbPills"></div>
+      </div>
+    </details>
+    <div id="sbEmpty" class="empty hidden">Escolha pelo menos uma disciplina para montar o relatório (abra "Quais disciplinas entram?").</div>
 
     <div class="picker">
       <h3>Colunas extras por aluno (no final da linha)</h3>
@@ -1330,6 +1336,10 @@ async function buildPendencias(data, opt){
         subs.map(function(s){ var on = OPT.subjects.indexOf(s.nome) >= 0; return '<button class="pill' + (on ? ' on' : '') + '" data-sub="' + esc(s.nome) + '" title="' + esc(s.nome) + '">' + esc(cap(s.nome)) + '</button>'; }).join('') + '</div></div>';
     }).join('');
     $('sbEmpty').classList.toggle('hidden', OPT.subjects.length > 0);
+    var nS = OPT.subjects.length, tS = DATA.subjects.length, pr = SB_PRESETS.find(function(p){ return nS && sameSet(sbPresetSubs(p.id), OPT.subjects); });
+    $('sbBadge').textContent = nS + ' de ' + tS;
+    $('sbBadge').className = nS ? 'badge g' : 'badge b';
+    $('sbResumo').textContent = !nS ? 'Nenhuma disciplina escolhida' : pr ? pr.t : 'Seleção personalizada';
 
     $('exPills').innerHTML = EXTRAS.map(function(e){ var on = OPT.extras.indexOf(e.id) >= 0; return '<button class="pill' + (on ? ' on' : '') + '" data-ex="' + e.id + '">' + e.label + '</button>'; }).join('');
 
