@@ -8,7 +8,7 @@ fs.writeFileSync('index.html', `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Boletim em Dia · EETEPA</title>
 <meta name="description" content="Transforme o boletim da turma do PROESC em planilha de acompanhamento e relatório em PDF, prontos para imprimir. Gratuito e sem cadastro.">
-<meta name="author" content="Vinicius Ramos">
+<meta name="author" content="Prof. Vinícius Ramos">
 <meta name="theme-color" content="#1f6f4a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231f6f4a'/%3E%3Ctext x='32' y='44' font-family='Arial,Helvetica,sans-serif' font-size='34' font-weight='700' fill='%23fff' text-anchor='middle'%3EB%3C/text%3E%3C/svg%3E">
 <link rel="canonical" href="https://viniciusframos0.github.io/boletim-em-dia-eetepa/">

@@ -36,4 +36,4 @@ Tudo roda no navegador. O PDF e as notas dos alunos **não são enviados para ne
 
 ## Autor
 
-Vinicius Ramos · vinicius.ramos@docente.sectet.pa.gov.br
+Prof. Vinícius Ramos · vinicius.ramos@docente.sectet.pa.gov.br
