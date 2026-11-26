@@ -82,6 +82,16 @@ label.chk input{margin-top:4px}
 .preview table.t td.c{text-align:center}
 .exportbar{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 0 0;margin-top:14px}
 .hidden{display:none!important}
+.acc>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fafcfa;user-select:none}
+.acc>summary::-webkit-details-marker{display:none}
+.acc>summary:hover{border-color:#b9c4bd}
+.acc[open]>summary{background:var(--brand-soft);border-color:#b6dcc6}
+.acc-t{flex:1;min-width:0}
+.acc-t b{display:block;font-size:15px}
+.acc-t small{display:block;color:var(--muted);font-size:12.5px}
+.acc-ic{width:10px;height:10px;border-right:2px solid var(--brand);border-bottom:2px solid var(--brand);transform:rotate(45deg);margin:0 6px 4px 2px;transition:transform .2s;flex:none}
+.acc[open] .acc-ic{transform:rotate(-135deg);margin-bottom:-4px}
+.acc .badge:empty{display:none}
 .tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
 .msgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;max-height:520px;overflow:auto;padding:2px}
 .msg{border:1px solid var(--line);border-radius:10px;background:#fafcfa;display:flex;flex-direction:column}
@@ -202,9 +212,13 @@ footer.credits{margin-top:28px;padding-top:12px;border-top:1px solid var(--line)
       <div class="tablewrap" id="prev"></div>
     </div>
 
-    <div class="picker" id="pendBox">
-      <h3>Pendências de lançamento</h3>
-      <p class="sub" id="pendResumo"></p>
+    <details class="picker acc" id="pendBox">
+      <summary>
+        <span class="acc-t"><b>Pendências de lançamento</b><small>Mensagens prontas para cobrar notas em branco no WhatsApp</small></span>
+        <span class="badge w" id="pendBadge"></span>
+        <span class="acc-ic" aria-hidden="true"></span>
+      </summary>
+      <p class="sub" id="pendResumo" style="margin-top:12px"></p>
       <div class="tabs">
         <button class="pill on" data-ptab="prof">Mensagem para cada professor</button>
         <button class="pill" data-ptab="aluno">Mensagem para o grupo (por aluno)</button>
@@ -214,7 +228,7 @@ footer.credits{margin-top:28px;padding-top:12px;border-top:1px solid var(--line)
         <small style="color:var(--muted)">Junta tudo numa única mensagem, organizada por professor, para postar de uma vez no grupo.</small>
       </div>
       <div class="msgs" id="pendMsgs"></div>
-    </div>
+    </details>
 
     <div class="exportbar">
       <div class="row">
@@ -1378,8 +1392,11 @@ async function buildPendencias(data, opt){
   var PTAB = 'prof';
   function renderPend(){
     var o = currentOpt();
-    if (!DATA.columns.some(function(c){ return c.kind === 'nota' && c.temDados; }) || !o.subjects.length){ $('pendResumo').textContent = 'Sem notas lançadas para analisar.'; $('pendMsgs').innerHTML = ''; return; }
+    if (!DATA.columns.some(function(c){ return c.kind === 'nota' && c.temDados; }) || !o.subjects.length){ $('pendBadge').textContent = ''; $('pendResumo').textContent = 'Sem notas lançadas para analisar.'; $('pendMsgs').innerHTML = ''; return; }
     var pd = pendencias(DATA, o);
+    $('pendBadge').textContent = pd.total ? pd.total + ' em branco' : '';
+    $('pendBadge').className = pd.total ? 'badge w' : 'badge g';
+    if (!pd.total) $('pendBadge').textContent = 'nenhuma pendência';
     $('pendResumo').textContent = pd.total ? (pd.total + ' nota(s) em branco no PROESC na ' + avalTxt(pd.cols) + ', envolvendo ' + pd.profs.length + ' professor(es) e ' + pd.alunos.length + ' aluno(s). Toque em Copiar e cole no WhatsApp.') : 'Nenhuma nota em branco nas avaliações e disciplinas escolhidas.';
     var L = PTAB === 'prof' ? mensagensProf(DATA, o) : mensagensAluno(DATA, o);
     $('pendAll').classList.toggle('hidden', PTAB !== 'aluno' || !L.length);
