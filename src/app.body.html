@@ -82,6 +82,15 @@ label.chk input{margin-top:4px}
 .preview table.t td.c{text-align:center}
 .exportbar{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 0 0;margin-top:14px}
 .hidden{display:none!important}
+.tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.msgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;max-height:520px;overflow:auto;padding:2px}
+.msg{border:1px solid var(--line);border-radius:10px;background:#fafcfa;display:flex;flex-direction:column}
+.msg header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.msg header b{font-size:13.5px}
+.msg header small{display:block;color:var(--muted);font-size:12px}
+.msg pre{margin:0;padding:10px;font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto}
+.btn.sm{padding:6px 12px;font-size:13px}
+.btn.copied{background:var(--brand-soft);border-color:var(--brand);color:var(--brand)}
 footer.credits{margin-top:28px;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;text-align:center}
 @media (max-width:600px){.card{padding:14px}header.top h1{font-size:19px}}
 </style>
@@ -193,11 +202,26 @@ footer.credits{margin-top:28px;padding-top:12px;border-top:1px solid var(--line)
       <div class="tablewrap" id="prev"></div>
     </div>
 
+    <div class="picker" id="pendBox">
+      <h3>Pendências de lançamento</h3>
+      <p class="sub" id="pendResumo"></p>
+      <div class="tabs">
+        <button class="pill on" data-ptab="prof">Mensagem para cada professor</button>
+        <button class="pill" data-ptab="aluno">Mensagem para o grupo (por aluno)</button>
+      </div>
+      <div id="pendAll" class="hidden" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+        <button class="btn primary sm" id="bCopyAll">Copiar todas em uma mensagem</button>
+        <small style="color:var(--muted)">Junta todos os alunos numa única mensagem para postar de uma vez no grupo.</small>
+      </div>
+      <div class="msgs" id="pendMsgs"></div>
+    </div>
+
     <div class="exportbar">
       <div class="row">
         <button class="btn" data-go="2">← Voltar</button>
         <button class="btn primary" id="bXlsx">Baixar planilha (Excel)</button>
         <button class="btn primary" id="bPdf">Baixar relatório (PDF)</button>
+        <button class="btn primary" id="bPend" title="Lista de notas em branco por professor e por aluno">Pendências (PDF)</button>
         <button class="btn primary" id="bGraf" title="Uma folha por avaliação, sem notas individuais e sem os alunos em dependência">Gráficos da turma (PDF)</button>
         <small id="expMsg" style="color:var(--muted)"></small>
       </div>
@@ -914,6 +938,190 @@ async function buildCharts(data, opt){
   });
   return await doc.save();
 }
+// ===== Pendências de lançamento (notas em branco no PROESC) =====
+var NOMES_ACENTO = { JOSE:'José', JOAO:'João', JUNIOR:'Júnior', MAURICIO:'Maurício', FABRICIO:'Fabrício', MARCIO:'Márcio', PATRICIA:'Patrícia',
+  MONICA:'Mônica', ANTONIO:'Antônio', ANTONIA:'Antônia', VINICIUS:'Vinícius', VALERIA:'Valéria', CLAUDIA:'Cláudia', FLAVIA:'Flávia', CASSIA:'Cássia',
+  JULIO:'Júlio', JULIA:'Júlia', CESAR:'César', ROGERIO:'Rogério', SERGIO:'Sérgio', MARIO:'Mário', LUCIA:'Lúcia', LUCIO:'Lúcio', LIDIA:'Lídia',
+  EMILIA:'Emília', AURELIO:'Aurélio', VITORIA:'Vitória', VITOR:'Vitor', SEBASTIAO:'Sebastião', ESTEVAO:'Estevão', DAMIAO:'Damião', SIMAO:'Simão',
+  CONCEICAO:'Conceição', ASSUNCAO:'Assunção', ARAUJO:'Araújo', GONCALVES:'Gonçalves', MAUES:'Maués', SIMOES:'Simões', GUIMARAES:'Guimarães',
+  MAGALHAES:'Magalhães', ROMAO:'Romão', LEAO:'Leão', JORDAO:'Jordão', BRANDAO:'Brandão', FALCAO:'Falcão', ADRIAO:'Adrião', ESTACIO:'Estácio',
+  INACIO:'Inácio', IGNACIO:'Ignácio', HELIO:'Hélio', ELIO:'Élio', OTAVIO:'Otávio', FLAVIO:'Flávio', FABIO:'Fábio', CASSIO:'Cássio', CICERO:'Cícero',
+  NATALIA:'Natália', MARCIA:'Márcia', SILVIA:'Sílvia', SONIA:'Sônia', TANIA:'Tânia', VANIA:'Vânia', LETICIA:'Letícia', BEATRIZ:'Beatriz',
+  GLAUCIA:'Gláucia', NEUSA:'Neusa', ROSANGELA:'Rosângela', ANGELA:'Ângela', ANGELICA:'Angélica', JESSICA:'Jéssica', MONIQUE:'Monique',
+  EDNA:'Edna', ERICA:'Érica', ERIKA:'Érika', HEITOR:'Heitor', ANDRE:'André', RENE:'René', JOSUE:'Josué', MOISES:'Moisés', NOE:'Noé',
+  CAMILA:'Camila', TACIANA:'Taciana', LIVIA:'Lívia', ALVARO:'Álvaro', ANESIO:'Anésio', ELISIO:'Elísio', EUGENIO:'Eugênio', VIRGINIA:'Virgínia',
+  GRACA:'Graça', GRACAS:'Graças', LUIZ:'Luiz', LUIS:'Luís', MESSIAS:'Messias', NAZARE:'Nazaré', BELEM:'Belém', IRACI:'Iraci', MAIARA:'Maiara',
+  EMANUEL:'Emanuel', TEREZA:'Tereza', TERESA:'Teresa', VALERIO:'Valério', SALOMAO:'Salomão', ABRAAO:'Abraão', ADAO:'Adão', JOSIAS:'Josias',
+  RAIMUNDO:'Raimundo', BARBARA:'Bárbara', ESTER:'Ester', ESTHER:'Esther', DEBORA:'Débora', GESSICA:'Géssica', MILENA:'Milena', JOAQUIM:'Joaquim' };
+function nomeBonito(s){
+  var low = { DA:1, DE:1, DO:1, DAS:1, DOS:1, E:1 };
+  return normTxt(s).split(' ').map(function(w, i){
+    var U = semAcento(w).toUpperCase();
+    if (i > 0 && low[U]) return U.toLowerCase();
+    if (NOMES_ACENTO[U] && w.toUpperCase() === U) return NOMES_ACENTO[U]; // só quando o PROESC veio sem acento
+    return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+  }).join(' ');
+}
+function nomeAval(col){
+  var m = String(col.label).match(/AV\s*(\d)/i);
+  return m ? m[1] + 'ª avaliação (AV' + m[1] + ')' : longLabel(col);
+}
+function pendencias(data, opt){
+  var cols = data.columns.filter(function(c){ return c.kind === 'nota' && c.temDados && opt.cols.indexOf(c.key) >= 0; });
+  if (!cols.length) cols = data.columns.filter(function(c){ return c.kind === 'nota' && c.temDados; }).slice(0, 1);
+  var subs = data.subjects.filter(function(s){ return opt.subjects.indexOf(s.nome) >= 0; });
+  var porProf = {}, porAluno = [], total = 0, semNenhuma = 0;
+  cols.forEach(function(col){
+    subs.forEach(function(sb){
+      var cursam = data.students.filter(function(s){ return s.disciplinas[sb.nome]; });
+      if (!cursam.length) return;
+      var falt = cursam.filter(function(s){ var v = s.disciplinas[sb.nome].v[col.key]; return v === null || v === undefined; });
+      if (!falt.length) return;
+      var prof = nomeBonito(sb.prof || 'Professor(a) não informado');
+      var P = porProf[prof] || (porProf[prof] = { prof: prof, itens: [], n: 0 });
+      var nenhuma = falt.length === cursam.length;
+      if (nenhuma) semNenhuma++;
+      P.itens.push({ col: col, disc: sb, alunos: falt, nenhuma: nenhuma, cursam: cursam.length });
+      P.n += falt.length; total += falt.length;
+    });
+  });
+  data.students.forEach(function(s){
+    var f = [];
+    cols.forEach(function(col){ subs.forEach(function(sb){ var d = s.disciplinas[sb.nome]; if (d && (d.v[col.key] === null || d.v[col.key] === undefined)) f.push({ col: col, disc: sb, prof: nomeBonito(d.prof || sb.prof || '') }); }); });
+    // para alunos regulares, não repete aqui as disciplinas em que ninguém tem nota (já estão no bloco do professor)
+    var fGrave = f.filter(function(x){ var P = porProf[nomeBonito(x.disc.prof || 'Professor(a) não informado')]; var it = P && P.itens.find(function(i){ return i.disc.nome === x.disc.nome && i.col.key === x.col.key; }); return !(it && it.nenhuma); });
+    // base: disciplinas que o aluno cursa e que já têm alguma nota lançada na turma
+    var base = 0; cols.forEach(function(col){ subs.forEach(function(sb){ if (!s.disciplinas[sb.nome]) return; var P = porProf[nomeBonito(sb.prof || 'Professor(a) não informado')]; var it = P && P.itens.find(function(i){ return i.disc.nome === sb.nome && i.col.key === col.key; }); if (!(it && it.nenhuma)) base++; }); });
+    if (fGrave.length) porAluno.push({ s: s, falt: fGrave, cursa: base });
+  });
+  porAluno.sort(function(a, b){ return b.falt.length - a.falt.length || a.s.nome.localeCompare(b.s.nome); });
+  var profs = Object.keys(porProf).sort(function(a, b){ return a.localeCompare(b); }).map(function(k){ return porProf[k]; });
+  return { cols: cols, profs: profs, alunos: porAluno, total: total, semNenhuma: semNenhuma };
+}
+function turmaCurta(data){
+  var m = data.meta, dc = detectCurso(m);
+  return 'turma ' + (m.turmaCod || m.turma || '') + (dc.curso ? ' (' + dc.curso.replace(/^Técnico em/, 'Téc. em') + ')' : '');
+}
+function avalTxt(cols){ return cols.map(nomeAval).join(' e '); }
+function mensagensProf(data, opt){
+  var pd = pendencias(data, opt);
+  return pd.profs.map(function(P){
+    var linhas = [];
+    P.itens.forEach(function(it){
+      var dn = cap1(it.disc.nome);
+      if (it.nenhuma) linhas.push('• ' + dn + ' – ' + nomeAval(it.col) + ': ainda não há nenhuma nota lançada para a turma');
+      else linhas.push('• ' + dn + ' – ' + nomeAval(it.col) + ':\n' + it.alunos.map(function(s){ return '   – ' + nomeBonito(s.nome) + (s.parcial ? ' (dependência)' : ''); }).join('\n'));
+    });
+    var txt = 'Olá, Prof. ' + P.prof + '! Tudo bem?\n\nNa ' + turmaCurta(data) + ', ainda estão em branco no PROESC as seguintes notas:\n\n' + linhas.join('\n\n') +
+      '\n\nPode verificar e lançar, por favor? Se algum aluno não fez a avaliação, nos avise. Obrigado(a)!';
+    return { titulo: 'Prof. ' + P.prof, sub: P.n + ' nota(s) em branco', texto: txt };
+  });
+}
+function mensagensAluno(data, opt){
+  var pd = pendencias(data, opt);
+  return pd.alunos.map(function(a){
+    var ord = [], dis = {}; a.falt.forEach(function(x){ if (!dis[x.prof]){ dis[x.prof] = []; ord.push(x.prof); } var dn = cap1(x.disc.nome); if (dis[x.prof].indexOf(dn) < 0) dis[x.prof].push(dn); });
+    var profs = ord.map(function(p){ return p + ' (' + dis[p].join('; ') + ')'; });
+    var txt = '⚠️ ATENÇÃO, PROFESSORES ⚠️\n\nPrecisamos com urgência das notas da ' + avalTxt(pd.cols) + ' do(a) aluno(a) ' + nomeBonito(a.s.nome) + (a.s.parcial ? ' (dependência)' : '') + ', ' + turmaCurta(data) + '.\n\n' +
+      profs.map(function(p){ return '✅ ' + p; }).join('\n');
+    return { titulo: nomeBonito(a.s.nome) + (a.s.parcial ? ' · dependência' : ''), sub: a.falt.length + ' de ' + a.cursa + ' disciplina(s) em branco', texto: txt };
+  });
+}
+function mensagemGrupoTodas(data, opt){
+  var pd = pendencias(data, opt);
+  if (!pd.alunos.length) return '';
+  var blocos = pd.alunos.map(function(a){
+    var ord = [], dis = {}; a.falt.forEach(function(x){ if (!dis[x.prof]){ dis[x.prof] = []; ord.push(x.prof); } var dn = cap1(x.disc.nome); if (dis[x.prof].indexOf(dn) < 0) dis[x.prof].push(dn); });
+    return '*' + nomeBonito(a.s.nome) + '*' + (a.s.parcial ? ' (dependência)' : '') + '\n' + ord.map(function(p){ return '✅ ' + p + ' (' + dis[p].join('; ') + ')'; }).join('\n');
+  });
+  return '⚠️ ATENÇÃO, PROFESSORES ⚠️\n\nPrecisamos com urgência das notas da ' + avalTxt(pd.cols) + ' dos alunos abaixo, ' + turmaCurta(data) + '.\n\n' + blocos.join('\n\n');
+}
+function cap1(s){ return String(s).toLowerCase().replace(/(^|\s)(\S)/g, function(_, a, b){ return a + b.toUpperCase(); }).replace(/\b(Da|De|Do|Das|Dos|E|Em|Para)\b/g, function(w){ return w.toLowerCase(); }).replace(/^(\S)/, function(c){ return c.toUpperCase(); }); }
+
+async function buildPendencias(data, opt){
+  var pd = pendencias(data, opt);
+  var P = PDFLib, doc = await P.PDFDocument.create();
+  var F = await doc.embedFont(P.StandardFonts.Helvetica), FB = await doc.embedFont(P.StandardFonts.HelveticaBold);
+  var W = 595.28, H = 841.89, M = 36; // A4 retrato: é uma lista para ler e cobrar
+  var ink = P.rgb(0.11, 0.16, 0.14), muted = P.rgb(0.40, 0.45, 0.43), line = P.rgb(0.82, 0.85, 0.84), soft = P.rgb(0.965, 0.973, 0.968);
+  var verm = P.rgb(0.70, 0.22, 0.15), vermSoft = P.rgb(0.984, 0.894, 0.882), brand = P.rgb(0.12, 0.44, 0.29);
+  function tw(s, size, font){ return (font || F).widthOfTextAtSize(pdfSafe(s), size); }
+  function wrap(s, size, font, maxW){ var out = [], cur = ''; pdfSafe(s).split(' ').forEach(function(w){ var n = cur ? cur + ' ' + w : w; if (cur && tw(n, size, font) > maxW){ out.push(cur); cur = w; } else cur = n; }); if (cur) out.push(cur); return out; }
+  var pg, y, pages = [];
+  function novaPg(){ pg = doc.addPage([W, H]); pages.push(pg); y = H - M; if (pages.length > 1){ txt(headerLine(data, opt) + ' - Pendências de lançamento', M, y - 8, 8, F, muted); y -= 22; } }
+  function txt(s, x, yy, size, font, color){ pg.drawText(pdfSafe(s), { x: x, y: yy, size: size, font: font || F, color: color || ink }); }
+  function need(h){ if (y - h < M + 24) novaPg(); }
+  novaPg();
+  txt('Pendências de lançamento de notas', M, y - 14, 16, FB); y -= 30;
+  txt(headerLine(data, opt), M, y - 8, 8.5, FB, muted); y -= 13;
+  var info = infoLine(data, opt); if (info){ wrap(info, 8, F, W - 2 * M).forEach(function(l){ txt(l, M, y - 8, 8, F, muted); y -= 11; }); }
+  txt('Avaliação: ' + avalTxt(pd.cols) + '   |   Notas em branco no PROESC na data de geração', M, y - 8, 8, F, muted); y -= 22;
+  // cartões
+  var cards = [[pd.total, 'notas em branco'], [pd.semNenhuma, 'disciplina(s) sem nenhuma nota'], [pd.profs.length, 'professor(es) com pendência'], [pd.alunos.length, 'aluno(s) com nota em branco']];
+  var cw = (W - 2 * M - 24) / 4;
+  cards.forEach(function(c, i){ var x = M + i * (cw + 8); pg.drawRectangle({ x: x, y: y - 46, width: cw, height: 46, color: soft, borderColor: line, borderWidth: 0.6 }); txt(String(c[0]), x + 10, y - 24, 18, FB); wrap(c[1], 7.5, F, cw - 16).forEach(function(l, k){ txt(l, x + 10, y - 35 - k * 8.5, 7.5, F, muted); }); });
+  y -= 62;
+  wrap('Nota em branco nem sempre é falta de lançamento: o aluno pode não ter feito a avaliação, ter sido transferido ou ter entrado depois. Notas 0,0 contam como lançadas.', 7.5, F, W - 2 * M).forEach(function(l){ txt(l, M, y - 8, 7.5, F, muted); y -= 10; });
+  y -= 10;
+
+  function secao(t, sub){ need(40); pg.drawRectangle({ x: M, y: y - 20, width: W - 2 * M, height: 20, color: brand }); txt(t, M + 8, y - 14, 10.5, FB, P.rgb(1, 1, 1)); y -= 26; if (sub){ txt(sub, M, y - 8, 7.5, F, muted); y -= 16; } }
+  secao('1. Por professor', 'Ordem alfabética. Use para cobrar cada professor individualmente.');
+  pd.profs.forEach(function(Pp){
+    need(36);
+    txt(Pp.prof, M, y - 10, 10, FB); var tn = Pp.n + ' nota(s) em branco'; txt(tn, W - M - tw(tn, 8), y - 10, 8, F, muted);
+    y -= 15; pg.drawLine({ start: { x: M, y: y }, end: { x: W - M, y: y }, thickness: 0.5, color: line }); y -= 4;
+    Pp.itens.forEach(function(it){
+      var head = cap1(it.disc.nome) + ' - ' + nomeAval(it.col);
+      if (it.nenhuma){
+        need(18); pg.drawRectangle({ x: M + 8, y: y - 14, width: W - 2 * M - 8, height: 14, color: vermSoft });
+        txt(head, M + 14, y - 10, 8.5, FB); var r = 'nenhuma nota lançada (' + it.cursam + ' alunos)'; txt(r, W - M - 6 - tw(r, 8, FB), y - 10, 8, FB, verm); y -= 18; return;
+      }
+      need(14); txt(head, M + 14, y - 10, 8.5, FB); var r2 = it.alunos.length + ' aluno(s)'; txt(r2, W - M - tw(r2, 8), y - 10, 8, F, muted); y -= 13;
+      var nomes = it.alunos.map(function(s){ return nomeBonito(s.nome) + (s.parcial ? ' (dep.)' : ''); });
+      // duas colunas de nomes
+      var colW = (W - 2 * M - 24) / 2;
+      var meio = Math.ceil(nomes.length / 2); // preenche por coluna: lê-se de cima para baixo
+      for (var i = 0; i < meio; i++){
+        need(11);
+        [nomes[i], nomes[i + meio]].forEach(function(n, k){ if (!n) return; var s = '- ' + n; while (tw(s, 8) > colW - 4 && s.length > 4) s = s.slice(0, -4) + '...'; txt(s, M + 22 + k * colW, y - 8, 8); });
+        y -= 10.5;
+      }
+      y -= 3;
+    });
+    y -= 8;
+  });
+
+  function blocoAlunos(lista, titulo, sub){
+    if (!lista.length) return;
+    need(Math.min(360, 70 + lista.length * 13)); // evita deixar só uma linha da tabela numa página nova
+    secao(titulo, sub);
+    need(16);
+    pg.drawRectangle({ x: M, y: y - 14, width: W - 2 * M, height: 14, color: soft });
+    txt('Aluno', M + 6, y - 10, 8, FB); txt('Em branco', M + 230, y - 10, 8, FB); txt('Disciplinas', M + 290, y - 10, 8, FB); y -= 16;
+    lista.forEach(function(a, i){
+      var ds = a.falt.map(function(x){ return x.disc.abbr + (pd.cols.length > 1 ? ' ' + shortLabel(x.col, data.columns) : ''); }).join(', ');
+      var dl = wrap(ds, 7.5, F, W - M - (M + 290) - 4);
+      var h = Math.max(1, dl.length) * 9.5 + 4;
+      need(h);
+      if (a.falt.length >= Math.max(3, a.cursa * 0.5)) pg.drawRectangle({ x: M, y: y - h + 2, width: W - 2 * M, height: h, color: vermSoft });
+      var nm = nomeBonito(a.s.nome); while (tw(nm, 8) > 220 && nm.length > 4) nm = nm.slice(0, -4) + '...';
+      txt(nm, M + 6, y - 9, 8); txt(a.falt.length + ' de ' + a.cursa, M + 230, y - 9, 8, FB, a.falt.length >= Math.max(3, a.cursa * 0.5) ? verm : ink);
+      dl.forEach(function(l, k){ txt(l, M + 290, y - 9 - k * 9.5, 7.5, F); });
+      y -= h; pg.drawLine({ start: { x: M, y: y + 1 }, end: { x: W - M, y: y + 1 }, thickness: 0.3, color: line });
+    });
+    y -= 12;
+  }
+  blocoAlunos(pd.alunos.filter(function(a){ return !a.s.parcial; }), '2. Por aluno - alunos da turma', 'Do maior para o menor número de notas em branco. Em vermelho: 3 ou mais notas e pelo menos metade das disciplinas em branco.');
+  blocoAlunos(pd.alunos.filter(function(a){ return a.s.parcial; }), '3. Por aluno - alunos em dependência', 'Alunos de outras turmas que cursam aqui só algumas disciplinas.');
+  if (!pd.total){ need(30); txt('Nenhuma nota em branco nas avaliações e disciplinas escolhidas.', M, y - 12, 10, FB, brand); }
+
+  var hoje = new Date(), dt = ('0' + hoje.getDate()).slice(-2) + '/' + ('0' + (hoje.getMonth() + 1)).slice(-2) + '/' + hoje.getFullYear();
+  pages.forEach(function(p, i){
+    p.drawText(pdfSafe('Gerado em ' + dt + ' com Boletim em Dia' + (CREDITO.nome ? ' - ' + CREDITO.nome : '')), { x: M, y: 18, size: 7, font: F, color: muted });
+    var s = 'Página ' + (i + 1) + ' de ' + pages.length; p.drawText(pdfSafe(s), { x: W - M - tw(s, 7), y: 18, size: 7, font: F, color: muted });
+  });
+  return await doc.save();
+}
 /* ===== CORE END ===== */
 </script>
 
@@ -1078,7 +1286,8 @@ async function buildCharts(data, opt){
     $('exPills').innerHTML = EXTRAS.map(function(e){ var on = OPT.extras.indexOf(e.id) >= 0; return '<button class="pill' + (on ? ' on' : '') + '" data-ex="' + e.id + '">' + e.label + '</button>'; }).join('');
 
     var ok = OPT.cols.length && OPT.subjects.length;
-    $('bXlsx').disabled = !ok; $('bPdf').disabled = !ok; $('bGraf').disabled = !OPT.subjects.length;
+    $('bXlsx').disabled = !ok; $('bPdf').disabled = !ok; $('bGraf').disabled = !OPT.subjects.length; $('bPend').disabled = !OPT.subjects.length;
+    if (window.__renderPend) window.__renderPend();
     renderPreview();
   }
   function cap(s){ return s.toLowerCase().replace(/(^|\s)(\S)/g, function(_, a, b){ return a + b.toUpperCase(); }).replace(/\b(Da|De|Do|Das|Dos|E|Em)\b/g, function(w){ return w.toLowerCase(); }); }
@@ -1147,6 +1356,7 @@ async function buildCharts(data, opt){
       var o = currentOpt();
       if (!o.cols.length || !o.subjects.length){ msg.textContent = 'Escolha pelo menos uma avaliação e uma disciplina.'; return; }
       if (kind === 'xlsx'){ var b = await buildXlsx(DATA, o); await saveFile(fileBase(DATA, 'planilha') + '.xlsx', b, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); }
+      else if (kind === 'pend'){ var pp = await buildPendencias(DATA, o); await saveFile(fileBase(DATA, 'pendencias') + '.pdf', pp, 'application/pdf'); }
       else if (kind === 'graf'){
         if (!DATA.columns.some(function(c){ return c.kind === 'nota' && c.temDados; })){ msg.textContent = 'Ainda não há notas lançadas para montar os gráficos.'; return; }
         var gp = await buildCharts(DATA, o); await saveFile(fileBase(DATA, 'graficos') + '.pdf', gp, 'application/pdf');
@@ -1158,5 +1368,30 @@ async function buildCharts(data, opt){
   $('bXlsx').onclick = function(){ exp('xlsx'); };
   $('bPdf').onclick = function(){ exp('pdf'); };
   $('bGraf').onclick = function(){ exp('graf'); };
+  $('bPend').onclick = function(){ exp('pend'); };
+  var PTAB = 'prof';
+  function renderPend(){
+    var o = currentOpt();
+    if (!DATA.columns.some(function(c){ return c.kind === 'nota' && c.temDados; }) || !o.subjects.length){ $('pendResumo').textContent = 'Sem notas lançadas para analisar.'; $('pendMsgs').innerHTML = ''; return; }
+    var pd = pendencias(DATA, o);
+    $('pendResumo').textContent = pd.total ? (pd.total + ' nota(s) em branco no PROESC na ' + avalTxt(pd.cols) + ', envolvendo ' + pd.profs.length + ' professor(es) e ' + pd.alunos.length + ' aluno(s). Toque em Copiar e cole no WhatsApp.') : 'Nenhuma nota em branco nas avaliações e disciplinas escolhidas.';
+    var L = PTAB === 'prof' ? mensagensProf(DATA, o) : mensagensAluno(DATA, o);
+    $('pendAll').classList.toggle('hidden', PTAB !== 'aluno' || L.length < 2);
+    $('pendMsgs').innerHTML = L.map(function(m, i){ return '<div class="msg"><header><div><b>' + esc(m.titulo) + '</b><small>' + esc(m.sub) + '</small></div><button class="btn sm" data-copy="' + i + '">Copiar</button></header><pre>' + esc(m.texto) + '</pre></div>'; }).join('');
+    $('pendMsgs')._list = L;
+  }
+  document.addEventListener('click', function(ev){
+    var b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.ptab){ PTAB = b.dataset.ptab; document.querySelectorAll('[data-ptab]').forEach(function(x){ x.classList.toggle('on', x === b); }); renderPend(); }
+    if (b.dataset.copy !== undefined || b.id === 'bCopyAll'){
+      var t = b.id === 'bCopyAll' ? mensagemGrupoTodas(DATA, currentOpt()) : $('pendMsgs')._list[+b.dataset.copy].texto;
+      var orig = b.textContent;
+      var done = function(){ b.textContent = 'Copiado ✓'; b.classList.add('copied'); setTimeout(function(){ b.textContent = orig; b.classList.remove('copied'); }, 1800); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function(){ fallbackCopy(t); done(); });
+      else { fallbackCopy(t); done(); }
+    }
+  });
+  function fallbackCopy(t){ var ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e){} ta.remove(); }
+  window.__renderPend = renderPend;
 })();
 </script>
