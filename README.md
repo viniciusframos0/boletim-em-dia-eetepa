@@ -13,6 +13,7 @@ Versão para as escolas EETEPA. A versão para o sistema da SEDUC-PA está em [b
 
 ## O que ela faz
 
+- Cabeçalho com o curso e o eixo tecnológico (identificado automaticamente pelo Catálogo Nacional de Cursos Técnicos, 4ª ed.) e as datas do semestre letivo (padrão 03/08/2026 a 22/12/2026, editáveis).
 - Média de aprovação 7,0 (pode ser alterada na tela), com notas abaixo da média destacadas.
 - Excel já configurado para impressão: paisagem, margens estreitas, ajustado em 1 página (A4).
 - Escolha de avaliações (AV1, AV2, média semestral, recuperação, média final, faltas) e de disciplinas por área (base comum e formação técnica).

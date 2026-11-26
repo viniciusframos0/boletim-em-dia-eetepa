@@ -136,11 +136,22 @@ footer.credits{margin-top:28px;padding-top:12px;border-top:1px solid var(--line)
     <div class="picker">
       <h3>Dados gerais</h3>
       <div class="fields">
-        <label class="f">Nome da escola (aparece no cabeçalho)
+        <label class="f">Nome da escola
           <input type="text" id="escola" placeholder="Ex.: EETEPA ...">
         </label>
         <label class="f">Média para aprovação
           <input type="number" id="media" min="0" max="10" step="0.5" value="7">
+        </label>
+        <label class="f">Eixo tecnológico do curso
+          <input type="text" id="eixo" list="eixosList" placeholder="Ex.: Infraestrutura">
+          <datalist id="eixosList"></datalist>
+          <small id="eixoDica" style="font-weight:400;color:var(--muted)"></small>
+        </label>
+        <label class="f">Início do semestre letivo
+          <input type="text" id="inicio" value="03/08/2026" placeholder="dd/mm/aaaa" inputmode="numeric" maxlength="10">
+        </label>
+        <label class="f">Fim do semestre letivo
+          <input type="text" id="fim" value="22/12/2026" placeholder="dd/mm/aaaa" inputmode="numeric" maxlength="10">
         </label>
       </div>
     </div>
@@ -498,6 +509,39 @@ function fmtNum(v, kind){
   if (kind === 'txt') return String(v);
   return v.toFixed(1).replace('.', ',');
 }
+// Catálogo Nacional de Cursos Técnicos (4ª ed., MEC) – eixo tecnológico de cada curso
+var EIXOS_CNCT = {"Ambiente e Saúde":["Agente Comunitário de Saúde","Análises Clínicas","Citopatologia","Cuidados de Idosos","Dependência Química","Enfermagem","Equipamentos Biomédicos","Estética","Farmácia","Gerência em Saúde","Hemoterapia","Imagem Pessoal","Imobilizações Ortopédicas","Massoterapia","Necropsia","Nutrição e Dietética","Óptica","Optometria","Órteses e Próteses","Podologia","Prótese Dentária","Radiologia","Registros e Informações em Saúde","Saúde Bucal","Terapias Holísticas","Veterinária","Vigilância em Saúde","Controle Ambiental","Meio Ambiente","Meteorologia","Reciclagem"],"Controle e Processos Industriais":["Automação Industrial","Eletroeletrônica","Eletromecânica","Eletrônica","Instrumentação Industrial","Mecatrônica","Manutenção Aeronáutica em Aviônicos","Manutenção Aeronáutica em Célula","Manutenção Aeronáutica em Grupo Motopropulsor","Manutenção Automotiva","Manutenção de Máquinas Industriais","Manutenção de Máquinas Navais","Manutenção de Máquinas Pesadas","Manutenção de Sistemas Metroferroviários","Fabricação Mecânica","Ferramentaria","Fundição","Mecânica","Mecânica de Precisão","Metalurgia","Metrologia","Soldagem","Eletrotécnica","Refrigeração e Climatização","Sistemas a Gás","Sistemas de Energia Renovável"],"Desenvolvimento Educacional e Social":["Alimentação Escolar","Arquivo","Biblioteconomia","Infraestrutura Escolar","Secretaria Escolar","Desenvolvimento Comunitário","Produção de Materiais Didáticos Bilíngues em Libras/Língua Portuguesa","Tradução e Interpretação de Libras","Treinamento e Instrução de Cães-Guias","Brinquedoteca","Laboratório de Ciências da Natureza","Multimeios Didáticos"],"Gestão e Negócios":["Comércio","Comércio Exterior","Marketing","Seguros","Transações Imobiliárias","Vendas","Administração","Condomínio","Cooperativismo","Logística","Qualidade","Recursos Humanos","Secretariado","Serviços Jurídicos","Serviços Públicos","Contabilidade","Finanças"],"Informação e Comunicação":["Computação Gráfica","Desenvolvimento de Sistemas","Informática","Informática para Internet","Programação de Jogos Digitais","Manutenção e Suporte em Informática","Redes de Computadores","Telecomunicações"],"Infraestrutura":["Carpintaria","Desenho de Construção Civil","Edificações","Estradas","Saneamento","Agrimensura","Geodésia e Cartografia","Geoprocessamento","Hidrologia","Aeroportuário","Portos","Trânsito","Transporte Aquaviário","Transporte de Cargas","Transporte Metroferroviário","Transporte Rodoviário"],"Produção Alimentícia":["Agroindústria","Alimentos","Cervejaria","Confeitaria","Panificação","Viticultura e Enologia"],"Produção Cultural e Design":["Multimídia","Processos Fotográficos","Produção de Áudio e Vídeo","Publicidade","Rádio e Televisão","Cenografia","Design de Calçados","Design de Embalagens","Design de Interiores","Design de Joias","Design de Moda","Design de Móveis","Design Gráfico","Estilismo e Coordenação de Moda","Fabricação de Instrumentos Musicais","Figurino Cênico","Modelagem do Vestuário","Produção de Moda","Artesanato","Artes Circenses","Artes Visuais","Canto","Composição e Arranjo","Conservação e Restauro","Dança","Instrumento Musical","Museologia","Paisagismo","Produção Cultural","Regência","Teatro"],"Produção Industrial":["Construção Naval","Móveis","Planejamento e Controle da Produção","Processamento da Madeira","Processos Gráficos","Cerâmica","Plásticos","Vidros","Açúcar e Álcool","Biocombustíveis","Biotecnologia","Celulose e Papel","Curtimento","Petróleo e Gás","Petroquímica","Química","Calçados","Joalheria","Têxtil","Vestuário"],"Recursos Naturais":["Geologia","Mineração","Aquicultura","Pesca","Recursos Pesqueiros","Agricultura","Agroecologia","Agronegócio","Agropecuária","Apicultura","Cafeicultura","Fruticultura","Zootecnia","Florestas"],"Segurança":["Defesa Civil","Prevenção e Combate a Incêndio","Segurança do Trabalho"],"Turismo, Hospitalidade e Lazer":["Hospedagem","Eventos","Agenciamento de Viagem","Guia de Turismo","Lazer","Gastronomia","Serviços de Restaurante e Bar"],"Militar":["Bombeiro Aeronáutico","Comunicações Aeronáuticas","Controle de Tráfego Aéreo","Desenho Militar","Eletricidade e Instrumentos Aeronáuticos","Equipamentos de Voo","Estrutura e Pintura de Aeronaves","Fotointeligência","Guarda e Segurança","Informações Aeronáuticas","Material Bélico","Mecânica de Aeronaves","Suprimento","Comunicações Navais","Hidrografia","Manobras e Equipamentos de Convés","Mergulho","Operação de Radar","Operação de Sonar","Operações de Engenharia Militar","Preparação Física e Desportiva Militar","Sensores de Aviação","Sinais Navais","Sinalização Náutica"]};
+function normCurso(s){ return semAcento(s).toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim(); }
+function detectCurso(meta){
+  // "TÉCNICO EM EDIFICAÇÕES-EMI-26" ou turma "P2TI01-TÉCNICO EM EDIFICAÇÕES-EMI-2026"
+  var cands = [meta.curso, meta.turma].filter(Boolean).map(function(t){
+    return normCurso(String(t).replace(/^[A-Z0-9]+-(?=T[EÉ]CNICO)/i, '').replace(/-\s*(EMI|EM|SUB|SUBSEQUENTE|CONC|CONCOMITANTE|PROEJA)\b.*$/i, '').replace(/^T[EÉ]CNICO\s+(EM|DE|DO|DA)\s+/i, ''));
+  });
+  var best = null;
+  Object.keys(EIXOS_CNCT).forEach(function(eixo){
+    EIXOS_CNCT[eixo].forEach(function(c){
+      var n = normCurso(c);
+      cands.forEach(function(k){ if (k === n || (k.indexOf(n) === 0 && (!best || n.length > best.n.length))) { if (!best || k === n || n.length > best.n.length) best = { n: n, curso: 'Técnico em ' + c, eixo: eixo }; } });
+    });
+  });
+  return best ? { curso: best.curso, eixo: best.eixo } : { curso: '', eixo: '' };
+}
+function fmtData(v){
+  v = String(v || '').trim();
+  var m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/); if (m) return m[3] + '/' + m[2] + '/' + m[1];
+  m = v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2}|\d{4})$/);
+  if (m) return ('0' + m[1]).slice(-2) + '/' + ('0' + m[2]).slice(-2) + '/' + (m[3].length === 2 ? '20' + m[3] : m[3]);
+  return v; // mantém o que o usuário digitou
+}
+function infoLine(data, opt){
+  var p = [];
+  var cur = opt.curso || detectCurso(data.meta).curso;
+  if (cur) p.push('Curso: ' + cur);
+  if (opt.eixo) p.push('Eixo tecnológico: ' + opt.eixo);
+  var i = fmtData(opt.inicio), f = fmtData(opt.fim);
+  if (i || f) p.push('Semestre letivo: ' + (i || '?') + ' a ' + (f || '?'));
+  return p.join('  |  ');
+}
 function headerLine(data, opt){
   var m = data.meta;
   var t = 'Turma ' + (m.turma || '?');
@@ -527,7 +571,7 @@ async function buildXlsx(data, opt){
   var wb = new ExcelJS.Workbook();
   wb.creator = 'Boletim em Dia';
   var ws = wb.addWorksheet('Acompanhamento', {
-    views: [{ state: 'frozen', xSplit: 1, ySplit: 4 }],
+    views: [{ state: 'frozen', xSplit: 1, ySplit: 5 }],
     pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1, horizontalCentered: true,
       margins: { left: 0.25, right: 0.25, top: 0.75, bottom: 0.75, header: 0.3, footer: 0.3 } }
   });
@@ -540,28 +584,32 @@ async function buildXlsx(data, opt){
   ws.getCell(1, 1).value = headerLine(data, opt);
   ws.getCell(1, 1).font = { bold: true, size: 12 };
   if (nCols > 1) ws.mergeCells(1, 1, 1, nCols);
-  ws.getCell(2, 1).value = 'Média: ' + fmtNum(g.media, 'nota') + '  •  Em vermelho claro: notas abaixo da média';
-  ws.getCell(2, 1).font = { italic: true, size: 9, color: { argb: 'FF5D6B64' } };
+  ws.getCell(2, 1).value = infoLine(data, opt);
+  ws.getCell(2, 1).font = { size: 10 };
   if (nCols > 1) ws.mergeCells(2, 1, 2, nCols);
+  ws.getCell(3, 1).value = 'Média: ' + fmtNum(g.media, 'nota') + '  •  Em vermelho claro: notas abaixo da média';
+  ws.getCell(3, 1).font = { italic: true, size: 9, color: { argb: 'FF5D6B64' } };
+  if (nCols > 1) ws.mergeCells(3, 1, 3, nCols);
 
-  ws.getCell(3, 1).value = 'Aluno';
-  ws.mergeCells(3, 1, 4, 1);
+  var H1 = 4, H2 = 5, D0 = 6; // linhas do cabeçalho da tabela e primeira linha de alunos
+  ws.getCell(H1, 1).value = 'Aluno';
+  ws.mergeCells(H1, 1, H2, 1);
   var c = 2;
   g.subs.forEach(function(s){
-    ws.getCell(3, c).value = s.abbr;
-    if (g.cols.length > 1) ws.mergeCells(3, c, 3, c + g.cols.length - 1);
-    g.cols.forEach(function(col, k){ ws.getCell(4, c + k).value = shortLabel(col, g.allCols); });
+    ws.getCell(H1, c).value = s.abbr;
+    if (g.cols.length > 1) ws.mergeCells(H1, c, H1, c + g.cols.length - 1);
+    g.cols.forEach(function(col, k){ ws.getCell(H2, c + k).value = shortLabel(col, g.allCols); });
     c += g.cols.length;
   });
-  g.extras.forEach(function(e){ ws.getCell(3, c).value = e.short; ws.mergeCells(3, c, 4, c); c++; });
-  for (var r = 3; r <= 4; r++) for (var k = 1; k <= nCols; k++){
+  g.extras.forEach(function(e){ ws.getCell(H1, c).value = e.short; ws.mergeCells(H1, c, H2, c); c++; });
+  for (var r = H1; r <= H2; r++) for (var k = 1; k <= nCols; k++){
     var cell = ws.getCell(r, k);
     cell.fill = HEAD; cell.font = { bold: true }; cell.border = BORDER;
     cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
   }
 
   g.rows.forEach(function(row, i){
-    var R = 5 + i;
+    var R = D0 + i;
     var a = ws.getCell(R, 1); a.value = row.n + '. ' + row.nome; a.border = BORDER;
     row.cells.forEach(function(cl, j){
       var cell = ws.getCell(R, 2 + j);
@@ -578,7 +626,7 @@ async function buildXlsx(data, opt){
     });
   });
   if (g.summary){
-    var R0 = 5 + g.rows.length;
+    var R0 = D0 + g.rows.length;
     [['Média da turma', g.summary.media, '0.0'], ['Abaixo da média (qtd.)', g.summary.abaixo, '0']].forEach(function(sr, q){
       var R = R0 + q;
       var a = ws.getCell(R, 1); a.value = sr[0]; a.font = { bold: true }; a.fill = HEAD; a.border = BORDER;
@@ -592,7 +640,7 @@ async function buildXlsx(data, opt){
   ws.getColumn(1).width = 34;
   for (var k2 = 2; k2 <= nCols; k2++) ws.getColumn(k2).width = 10;
   g.extras.forEach(function(e, j){ if (e.id === 'sit') ws.getColumn(2 + g.subs.length * g.cols.length + j).width = 14; });
-  ws.pageSetup.printTitlesRow = '3:4';
+  ws.pageSetup.printTitlesRow = H1 + ':' + H2;
 
   // legenda
   var lg = wb.addWorksheet('Legenda', { pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
@@ -663,7 +711,7 @@ async function buildPdf(data, opt){
       allRows.push({ name: 'Média da turma', sum: g.summary.media, kind: 'sum', fmt: 'nota' });
       allRows.push({ name: 'Abaixo da média (qtd.)', sum: g.summary.abaixo, kind: 'sum', fmt: 'int' });
     }
-    var top = H - M - 44;
+    var top = H - M - 56;
     var room = top - headH - M - 30;
     var rowH = Math.max(9.5, Math.min(13, room / allRows.length));
     var perPage = Math.floor(room / rowH);
@@ -672,7 +720,9 @@ async function buildPdf(data, opt){
       var pg = doc.addPage([W, H]); pages.push(pg);
       text(pg, headerLine(data, opt), M, H - M - 4, 11, FB);
       var sub = 'Média: ' + fmtNum(g.media, 'nota') + '   |   Em vermelho: notas abaixo da média' + (chunks.length > 1 ? '   |   Parte ' + (ci + 1) + ' de ' + chunks.length : '');
-      text(pg, sub, M, H - M - 20, 8.5, F, muted);
+      var info = infoLine(data, opt);
+      if (info) text(pg, info, M, H - M - 19, 9, F);
+      text(pg, sub, M, H - M - (info ? 33 : 20), 8.5, F, muted);
       var y = top;
       // cabeçalho
       pg.drawRectangle({ x: x0, y: y - headH, width: tableW, height: headH, color: headFill, borderColor: line, borderWidth: 0.5 });
@@ -765,6 +815,14 @@ async function buildPdf(data, opt){
   if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   var $ = function(id){ return document.getElementById(id); };
   var DATA = null;
+  ['inicio', 'fim'].forEach(function(id){
+    $(id).addEventListener('input', function(ev){
+      if (ev.inputType && ev.inputType.indexOf('delete') === 0) return;
+      var d = this.value.replace(/\D/g, '').slice(0, 8);
+      this.value = d.length > 4 ? d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4) : d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d;
+    });
+  });
+  $('eixosList').innerHTML = Object.keys(EIXOS_CNCT).map(function(e){ return '<option value="' + e + '">'; }).join('');
   var OPT = { cols: [], subjects: [], extras: [], media: 7, escola: '', incParcial: true, resumo: false, evPreset: 'lancadas', sbPreset: 'todas' };
 
   // créditos
@@ -803,6 +861,9 @@ async function buildPdf(data, opt){
       var d = parseProesc(pages);
       if (!d.students.length) throw new Error('Não encontrei nenhum boletim de aluno neste PDF. Ele precisa ser o "Boletim de avaliações da turma" do PROESC, salvo como PDF (não escaneado).');
       DATA = d; initOpt(); renderConf(); go(2);
+      var dc = detectCurso(d.meta);
+      $('eixo').value = dc.eixo;
+      $('eixoDica').textContent = dc.eixo ? 'Encontrado no Catálogo Nacional de Cursos Técnicos para ' + dc.curso + '. Pode alterar.' : 'Curso não encontrado no catálogo: escolha ou digite o eixo.';
       $('progress').classList.add('hidden'); file.value = '';
     } catch (e){
       $('progress').classList.add('hidden');
@@ -814,6 +875,8 @@ async function buildPdf(data, opt){
   function renderConf(){
     var m = DATA.meta;
     $('turmaInfo').innerHTML = '<b>Turma:</b> ' + esc(m.turma || '?') + (m.periodo ? ' · <b>Boletim:</b> ' + esc(m.periodo) : '') + (m.semestre ? ' · ' + esc(m.semestre) : '');
+    var dc = detectCurso(m);
+    if (dc.curso) $('turmaInfo').innerHTML += '<br><b>Curso:</b> ' + esc(dc.curso) + ' · <b>Eixo tecnológico:</b> ' + esc(dc.eixo);
     var parciais = DATA.students.filter(function(s){ return s.parcial; }).length;
     var comAlerta = DATA.students.filter(function(s){ return s.alertas.length; }).length;
     $('stats').innerHTML = [
@@ -917,6 +980,9 @@ async function buildPdf(data, opt){
     var m = parseFloat(String($('media').value).replace(',', '.'));
     OPT.media = isNaN(m) ? 7 : m;
     OPT.escola = $('escola').value.trim();
+    OPT.eixo = $('eixo').value.trim();
+    OPT.inicio = $('inicio').value; OPT.fim = $('fim').value;
+    OPT.curso = detectCurso(DATA.meta).curso;
     OPT.incParcial = $('incParcial').checked; OPT.resumo = $('resumo').checked;
     return OPT;
   }
@@ -954,7 +1020,7 @@ async function buildPdf(data, opt){
     }
     else if (b.dataset.ex){ toggle(OPT.extras, b.dataset.ex); OPT.extras = EXTRAS.filter(function(e){ return OPT.extras.indexOf(e.id) >= 0; }).map(function(e){ return e.id; }); renderAll(); }
   });
-  ['media', 'escola', 'incParcial', 'resumo'].forEach(function(id){ $(id).addEventListener('input', renderPreview); $(id).addEventListener('change', renderPreview); });
+  ['media', 'escola', 'eixo', 'inicio', 'fim', 'incParcial', 'resumo'].forEach(function(id){ $(id).addEventListener('input', renderPreview); $(id).addEventListener('change', renderPreview); });
 
   async function saveFile(name, bytes, mime){
     try {
