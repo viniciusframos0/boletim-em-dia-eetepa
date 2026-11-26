@@ -22,7 +22,7 @@ Versão para as escolas EETEPA. A versão para o sistema da SEDUC-PA está em [b
 - Gráficos da turma (PDF): por disciplina, % de alunos acima e abaixo da média e média da turma, sem expor notas individuais e sem os alunos em dependência. Uma folha A4 por avaliação, no mesmo padrão para comparar turmas.
 - Alunos que cursam só algumas disciplinas (dependência) aparecem identificados, e dá para incluir ou tirar.
 - Confere a soma das faltas de cada aluno com o total impresso no boletim e avisa se houver diferença.
-- Arquivos saem com o nome da turma, por exemplo `acompanhamento-Tec-Edificacoes.xlsx`.
+- Arquivos saem no padrão curso-turma-semestre-tipo, por exemplo `Tec-Edificacoes-P2TI01-2026.2-planilha.xlsx`, `...-relatorio.pdf` e `...-graficos.pdf`.
 
 ## Privacidade
 

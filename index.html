@@ -597,7 +597,11 @@ function nomeTurma(meta){
   if (!w.length) return semAcento(meta.turmaCod || 'turma').replace(/[^\w-]+/g, '');
   return (tec ? 'Tec-' : '') + w.join('-');
 }
-function fileBase(data){ return 'acompanhamento-' + nomeTurma(data.meta); }
+// Padrão: Tec-Curso-Turma-Semestre-tipo  (ex.: Tec-Edificacoes-P2TI01-2026.2-planilha.xlsx)
+function fileBase(data, tipo){
+  var m = data.meta, limpa = function(x){ return semAcento(x || '').replace(/[^\w.-]+/g, ''); };
+  return [nomeTurma(m), limpa(m.turmaCod), limpa(m.periodo), tipo].filter(Boolean).join('-');
+}
 
 // ===== Excel =====
 async function buildXlsx(data, opt){
@@ -1170,12 +1174,12 @@ async function buildCharts(data, opt){
     try {
       var o = currentOpt();
       if (!o.cols.length || !o.subjects.length){ msg.textContent = 'Escolha pelo menos uma avaliação e uma disciplina.'; return; }
-      if (kind === 'xlsx'){ var b = await buildXlsx(DATA, o); await saveFile(fileBase(DATA) + '.xlsx', b, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); }
+      if (kind === 'xlsx'){ var b = await buildXlsx(DATA, o); await saveFile(fileBase(DATA, 'planilha') + '.xlsx', b, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); }
       else if (kind === 'graf'){
         if (!DATA.columns.some(function(c){ return c.kind === 'nota' && c.temDados; })){ msg.textContent = 'Ainda não há notas lançadas para montar os gráficos.'; return; }
-        var gp = await buildCharts(DATA, o); await saveFile(fileBase(DATA).replace(/^acompanhamento-/, 'graficos-') + '.pdf', gp, 'application/pdf');
+        var gp = await buildCharts(DATA, o); await saveFile(fileBase(DATA, 'graficos') + '.pdf', gp, 'application/pdf');
       }
-      else { var p = await buildPdf(DATA, o); await saveFile(fileBase(DATA) + '.pdf', p, 'application/pdf'); }
+      else { var p = await buildPdf(DATA, o); await saveFile(fileBase(DATA, 'relatorio') + '.pdf', p, 'application/pdf'); }
       msg.textContent = 'Pronto! Arquivo baixado.';
     } catch (e){ console.error(e); msg.textContent = 'Erro ao gerar: ' + (e.message || e); }
   }
