@@ -19,7 +19,7 @@ Versão para as escolas EETEPA. A versão para o sistema da SEDUC-PA está em [b
 - Escolha de avaliações (AV1, AV2, média semestral, recuperação, média final, faltas) e de disciplinas por área (base comum e formação técnica).
 - Colunas extras: nº de notas abaixo da média, total de faltas, % de faltas e situação.
 - Linhas opcionais de resumo da turma.
-- Pendências de lançamento (PDF): notas em branco no PROESC por professor e por aluno (incluindo alunos em dependência), com mensagens prontas para copiar no WhatsApp: uma para cada professor e uma para o grupo, por aluno ou todas de uma vez.
+- Pendências de lançamento (PDF): notas em branco no PROESC por professor e por aluno (incluindo alunos em dependência), com mensagens prontas para copiar no WhatsApp: uma para cada professor e uma para o grupo, por aluno ou todas de uma vez organizadas por professor.
 - Gráficos da turma (PDF): por disciplina, % de alunos acima e abaixo da média e média da turma, sem expor notas individuais e sem os alunos em dependência. Uma folha A4 por avaliação, no mesmo padrão para comparar turmas.
 - Alunos que cursam só algumas disciplinas (dependência) aparecem identificados, e dá para incluir ou tirar.
 - Confere a soma das faltas de cada aluno com o total impresso no boletim e avisa se houver diferença.

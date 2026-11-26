@@ -211,7 +211,7 @@ footer.credits{margin-top:28px;padding-top:12px;border-top:1px solid var(--line)
       </div>
       <div id="pendAll" class="hidden" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
         <button class="btn primary sm" id="bCopyAll">Copiar todas em uma mensagem</button>
-        <small style="color:var(--muted)">Junta todos os alunos numa única mensagem para postar de uma vez no grupo.</small>
+        <small style="color:var(--muted)">Junta tudo numa única mensagem, organizada por professor, para postar de uma vez no grupo.</small>
       </div>
       <div class="msgs" id="pendMsgs"></div>
     </div>
@@ -1028,13 +1028,19 @@ function mensagensAluno(data, opt){
   });
 }
 function mensagemGrupoTodas(data, opt){
+  // organizada por professor: disciplina ao lado do nome e, embaixo, os alunos em ordem alfabética
   var pd = pendencias(data, opt);
-  if (!pd.alunos.length) return '';
-  var blocos = pd.alunos.map(function(a){
-    var ord = [], dis = {}; a.falt.forEach(function(x){ if (!dis[x.prof]){ dis[x.prof] = []; ord.push(x.prof); } var dn = cap1(x.disc.nome); if (dis[x.prof].indexOf(dn) < 0) dis[x.prof].push(dn); });
-    return '*' + nomeBonito(a.s.nome) + '*' + (a.s.parcial ? ' (dependência)' : '') + '\n' + ord.map(function(p){ return '✅ ' + p + ' (' + dis[p].join('; ') + ')'; }).join('\n');
+  if (!pd.profs.length) return '';
+  var porNome = function(a, b){ return nomeBonito(a.nome).localeCompare(nomeBonito(b.nome), 'pt-BR'); };
+  var blocos = [];
+  pd.profs.forEach(function(P){
+    P.itens.forEach(function(it){
+      var cab = '✅ *' + P.prof + '* – ' + cap1(it.disc.nome) + (pd.cols.length > 1 ? ' (' + shortLabel(it.col, data.columns) + ')' : '');
+      if (it.nenhuma) blocos.push(cab + '\n   Nenhuma nota lançada para a turma');
+      else blocos.push(cab + '\n' + it.alunos.slice().sort(porNome).map(function(s){ return '   • ' + nomeBonito(s.nome) + (s.parcial ? ' (dependência)' : ''); }).join('\n'));
+    });
   });
-  return '⚠️ ATENÇÃO, PROFESSORES ⚠️\n\nPrecisamos com urgência das notas da ' + avalTxt(pd.cols) + ' dos alunos abaixo, ' + turmaCurta(data) + '.\n\n' + blocos.join('\n\n');
+  return '⚠️ ATENÇÃO, PROFESSORES ⚠️\n\nAinda estão em branco no PROESC as notas da ' + avalTxt(pd.cols) + ' da ' + turmaCurta(data) + '. Pedimos que verifiquem e lancem com urgência:\n\n' + blocos.join('\n\n');
 }
 function cap1(s){ return String(s).toLowerCase().replace(/(^|\s)(\S)/g, function(_, a, b){ return a + b.toUpperCase(); }).replace(/\b(Da|De|Do|Das|Dos|E|Em|Para)\b/g, function(w){ return w.toLowerCase(); }).replace(/^(\S)/, function(c){ return c.toUpperCase(); }); }
 
@@ -1376,7 +1382,7 @@ async function buildPendencias(data, opt){
     var pd = pendencias(DATA, o);
     $('pendResumo').textContent = pd.total ? (pd.total + ' nota(s) em branco no PROESC na ' + avalTxt(pd.cols) + ', envolvendo ' + pd.profs.length + ' professor(es) e ' + pd.alunos.length + ' aluno(s). Toque em Copiar e cole no WhatsApp.') : 'Nenhuma nota em branco nas avaliações e disciplinas escolhidas.';
     var L = PTAB === 'prof' ? mensagensProf(DATA, o) : mensagensAluno(DATA, o);
-    $('pendAll').classList.toggle('hidden', PTAB !== 'aluno' || L.length < 2);
+    $('pendAll').classList.toggle('hidden', PTAB !== 'aluno' || !L.length);
     $('pendMsgs').innerHTML = L.map(function(m, i){ return '<div class="msg"><header><div><b>' + esc(m.titulo) + '</b><small>' + esc(m.sub) + '</small></div><button class="btn sm" data-copy="' + i + '">Copiar</button></header><pre>' + esc(m.texto) + '</pre></div>'; }).join('');
     $('pendMsgs')._list = L;
   }
