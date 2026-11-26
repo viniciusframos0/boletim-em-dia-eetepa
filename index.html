@@ -226,6 +226,7 @@ footer.credits{margin-top:28px;padding-top:12px;border-top:1px solid var(--line)
         <button class="btn" data-go="2">← Voltar</button>
         <button class="btn primary" id="bXlsx">Baixar planilha (Excel)</button>
         <button class="btn primary" id="bPdf">Baixar relatório (PDF)</button>
+        <button class="btn primary" id="bGraf" title="Uma folha por avaliação, sem notas individuais e sem os alunos em dependência">Gráficos da turma (PDF)</button>
         <small id="expMsg" style="color:var(--muted)"></small>
       </div>
     </div>
@@ -840,6 +841,103 @@ async function buildPdf(data, opt){
   });
   return await doc.save();
 }
+// ===== Gráficos da turma (sem notas individuais; exclui alunos em dependência) =====
+// buildCharts(data, opt) -> PDF bytes (uma página por avaliação de nota escolhida)
+async function buildCharts(data, opt){
+  var P = PDFLib, doc = await P.PDFDocument.create();
+  var F = await doc.embedFont(P.StandardFonts.Helvetica), FB = await doc.embedFont(P.StandardFonts.HelveticaBold);
+  var W = 841.89, H = 595.28, M = 30;
+  var ink = P.rgb(0.11, 0.16, 0.14), muted = P.rgb(0.40, 0.45, 0.43), line = P.rgb(0.82, 0.85, 0.84);
+  var verde = P.rgb(0.20, 0.56, 0.38), verm = P.rgb(0.86, 0.42, 0.35), cinza = P.rgb(0.90, 0.91, 0.90), soft = P.rgb(0.965, 0.973, 0.968);
+  function t(pg, s, x, y, size, font, color){ pg.drawText(pdfSafe(s), { x: x, y: y, size: size, font: font || F, color: color || ink }); }
+  function tw(s, size, font){ return (font || F).widthOfTextAtSize(pdfSafe(s), size); }
+  function tc(pg, s, cx, y, size, font, color){ t(pg, s, cx - tw(s, size, font) / 2, y, size, font, color); }
+  function wrap(s, size, font, maxW){ var out = [], cur = ''; pdfSafe(s).split(' ').forEach(function(w){ var n = cur ? cur + ' ' + w : w; if (cur && tw(n, size, font) > maxW){ out.push(cur); cur = w; } else cur = n; }); if (cur) out.push(cur); return out; }
+  function cap(s){ return s.toLowerCase().replace(/(^|\s)(\S)/g, function(_, a, b){ return a + b.toUpperCase(); }).replace(/\b(Da|De|Do|Das|Dos|E|Em|Para)\b/g, function(w){ return w.toLowerCase(); }).replace(/^(\S)/, function(c){ return c.toUpperCase(); }); }
+  function pct(n, d){ return d ? Math.round(100 * n / d) : 0; }
+  var media = opt.media;
+  var regs = data.students.filter(function(s){ return !s.parcial; });
+  var nDep = data.students.length - regs.length;
+  var subs = data.subjects.filter(function(s){ return opt.subjects.indexOf(s.nome) >= 0; });
+  var cols = data.columns.filter(function(c){ return c.kind === 'nota' && c.temDados && opt.cols.indexOf(c.key) >= 0; });
+  if (!cols.length) cols = data.columns.filter(function(c){ return c.kind === 'nota' && c.temDados; }).slice(0, 1);
+  var hoje = new Date(), dt = ('0' + hoje.getDate()).slice(-2) + '/' + ('0' + (hoje.getMonth() + 1)).slice(-2) + '/' + hoje.getFullYear();
+
+  cols.forEach(function(col){
+    var stats = subs.map(function(sb){
+      var vals = []; regs.forEach(function(s){ var d = s.disciplinas[sb.nome]; var v = d ? d.v[col.key] : null; if (v !== null && v !== undefined) vals.push(v); });
+      var ac = vals.filter(function(v){ return v >= media - 1e-9; }).length;
+      return { s: sb, n: vals.length, acima: ac, abaixo: vals.length - ac, semNota: regs.length - vals.length, media: vals.length ? vals.reduce(function(a, b){ return a + b; }, 0) / vals.length : null };
+    });
+    var totN = 0, totA = 0; stats.forEach(function(x){ totN += x.n; totA += x.acima; });
+    var pg = doc.addPage([W, H]);
+    // cabeçalho
+    t(pg, 'Desempenho da turma por disciplina', M, H - M - 6, 15, FB);
+    t(pg, headerLine(data, opt), M, H - M - 22, 9, FB, muted);
+    var info = infoLine(data, opt); if (info) t(pg, info, M, H - M - 34, 8.5, F, muted);
+    t(pg, 'Avaliação: ' + longLabel(col) + '   |   Média para aprovação: ' + fmtNum(media, 'nota') + '   |   ' + regs.length + ' alunos da turma' + (nDep ? ' (' + nDep + ' em dependência não incluídos)' : ''), M, H - M - 46, 8.5, F, muted);
+    // cartões de resumo
+    var cy = H - M - 100, cw = (W - 2 * M - 20) / 3, chh = 42;
+    var com = stats.filter(function(x){ return x.n; });
+    var pior = com.slice().sort(function(a, b){ return pct(b.abaixo, b.n) - pct(a.abaixo, a.n) || b.abaixo - a.abaixo; }).filter(function(x){ return x.abaixo > 0; }).slice(0, 3);
+    var cards = [
+      ['Notas acima da média', pct(totA, totN) + '%', totA + ' de ' + totN + ' notas lançadas'],
+      ['Disciplinas com notas lançadas', com.length + ' de ' + stats.length, stats.length - com.length ? (stats.length - com.length) + ' ainda sem notas' : 'todas com notas'],
+      ['Pontos de atenção (mais alunos abaixo)', pior.map(function(x){ return x.s.abbr; }).join(', ') || '-', pior.map(function(x){ return x.s.abbr + ' ' + pct(x.abaixo, x.n) + '%'; }).join('   ')]
+    ];
+    cards.forEach(function(c, i){
+      var x = M + i * (cw + 10);
+      pg.drawRectangle({ x: x, y: cy, width: cw, height: chh, color: soft, borderColor: line, borderWidth: 0.6 });
+      t(pg, c[0], x + 10, cy + chh - 12, 7.5, F, muted);
+      t(pg, c[1], x + 10, cy + 10, 15, FB);
+      var vw = tw(c[1], 15, FB); t(pg, c[2], x + 16 + vw, cy + 12, 7.5, F, muted);
+    });
+    // área dos gráficos
+    var top = cy - 30, bottom = M + 26;
+    var labW = 190, x1 = M + labW + 8, barW = 330, x2 = x1 + barW + 40, medW = W - M - x2 - 30;
+    t(pg, 'Alunos acima e abaixo da média', x1, top + 12, 9, FB);
+    t(pg, 'Média da turma (0 a 10)', x2, top + 12, 9, FB);
+    // legenda
+    var lx = x1 + 150;
+    [[verde, 'Igual ou acima de ' + fmtNum(media, 'nota')], [verm, 'Abaixo de ' + fmtNum(media, 'nota')]].forEach(function(l){ pg.drawRectangle({ x: lx, y: top + 12, width: 8, height: 8, color: l[0] }); t(pg, l[1], lx + 11, top + 13, 7.5, F, muted); lx += tw(l[1], 7.5) + 24; });
+    var rowH = Math.min(26, (top - bottom) / stats.length), bh = Math.min(14, rowH - 7);
+    // grade de fundo
+    [0, 25, 50, 75, 100].forEach(function(p){ var gx = x1 + barW * p / 100; pg.drawLine({ start: { x: gx, y: top }, end: { x: gx, y: bottom }, thickness: 0.4, color: line, dashArray: p % 100 ? [2, 2] : undefined }); tc(pg, p + '%', gx, bottom - 10, 7, F, muted); });
+    [0, 2, 4, 6, 8, 10].forEach(function(v){ var gx = x2 + medW * v / 10; pg.drawLine({ start: { x: gx, y: top }, end: { x: gx, y: bottom }, thickness: 0.4, color: line, dashArray: v % 10 ? [2, 2] : undefined }); tc(pg, String(v), gx, bottom - 10, 7, F, muted); });
+    stats.forEach(function(x, i){
+      var yc = top - rowH * (i + 0.5), yb = yc - bh / 2;
+      if (i % 2 === 0) pg.drawRectangle({ x: M, y: top - rowH * (i + 1), width: W - 2 * M, height: rowH, color: soft, opacity: 0.6 });
+      var nm = wrap(cap(x.s.nome), 7.5, F, labW - 4);
+      if (nm.length > 2) nm = [nm[0], nm.slice(1).join(' ')];
+      nm.forEach(function(l, k){ var y = yc - 2.5 + (nm.length - 1) * 4.5 - k * 9; var s = l; while (tw(s, 7.5) > labW - 4 && s.length > 3) s = s.slice(0, -4) + '...'; t(pg, s, M + labW - tw(s, 7.5), y, 7.5, F); });
+      if (!x.n){
+        pg.drawRectangle({ x: x1, y: yb, width: barW, height: bh, color: cinza });
+        tc(pg, 'sem notas lançadas', x1 + barW / 2, yc - 2.5, 7, F, muted);
+        tc(pg, '-', x2 + 12, yc - 2.5, 7.5, F, muted);
+        return;
+      }
+      var wa = barW * x.acima / x.n;
+      if (x.acima) pg.drawRectangle({ x: x1, y: yb, width: wa, height: bh, color: verde });
+      if (x.abaixo) pg.drawRectangle({ x: x1 + wa, y: yb, width: barW - wa, height: bh, color: verm });
+      function lab(s, x0, w, white){ var sz = 7; if (tw(s, sz, FB) + 4 > w) s = s.replace(/ alunos?/, ''); if (tw(s, sz, FB) + 4 > w) s = s.split(' ')[0]; if (tw(s, sz, FB) + 2 > w) return; tc(pg, s, x0 + w / 2, yc - 2.4, sz, FB, P.rgb(1, 1, 1)); }
+      if (x.acima) lab(pct(x.acima, x.n) + '% (' + x.acima + ')', x1, wa);
+      if (x.abaixo) lab(pct(x.abaixo, x.n) + '% (' + x.abaixo + ')', x1 + wa, barW - wa);
+      if (x.semNota) t(pg, x.semNota + ' sem nota', x1 + barW + 4, yc - 2.4, 6.5, F, muted);
+      var mw = medW * Math.max(0, Math.min(10, x.media)) / 10;
+      pg.drawRectangle({ x: x2, y: yb + 1.5, width: mw, height: bh - 3, color: x.media >= media - 1e-9 ? verde : verm });
+      var lmx0 = x2 + medW * media / 10, lx0 = x2 + mw + 4, lw0 = tw(fmtNum(x.media, 'nota'), 7.5, FB);
+      if (lx0 < lmx0 + 3 && lx0 + lw0 > lmx0 - 3) lx0 = lmx0 + 4; // não encostar na linha da média
+      t(pg, fmtNum(x.media, 'nota'), lx0, yc - 2.5, 7.5, FB);
+    });
+    // linha da média
+    var lmx = x2 + medW * media / 10;
+    pg.drawLine({ start: { x: lmx, y: top + 4 }, end: { x: lmx, y: bottom }, thickness: 1.2, color: ink, dashArray: [4, 2] });
+    tc(pg, 'média ' + fmtNum(media, 'nota'), lmx, top + 2, 6.5, FB);
+    t(pg, 'Nenhuma nota individual é exibida: os números mostram apenas o total da turma em cada disciplina.', M, 14, 7, F, muted);
+    var r = 'Gerado em ' + dt + ' com Boletim em Dia' + (CREDITO.nome ? ' - ' + CREDITO.nome : ''); t(pg, r, W - M - tw(r, 7), 14, 7, F, muted);
+  });
+  return await doc.save();
+}
 /* ===== CORE END ===== */
 </script>
 
@@ -1004,7 +1102,7 @@ async function buildPdf(data, opt){
     $('exPills').innerHTML = EXTRAS.map(function(e){ var on = OPT.extras.indexOf(e.id) >= 0; return '<button class="pill' + (on ? ' on' : '') + '" data-ex="' + e.id + '">' + e.label + '</button>'; }).join('');
 
     var ok = OPT.cols.length && OPT.subjects.length;
-    $('bXlsx').disabled = !ok; $('bPdf').disabled = !ok;
+    $('bXlsx').disabled = !ok; $('bPdf').disabled = !ok; $('bGraf').disabled = !OPT.subjects.length;
     renderPreview();
   }
   function cap(s){ return s.toLowerCase().replace(/(^|\s)(\S)/g, function(_, a, b){ return a + b.toUpperCase(); }).replace(/\b(Da|De|Do|Das|Dos|E|Em)\b/g, function(w){ return w.toLowerCase(); }); }
@@ -1073,12 +1171,17 @@ async function buildPdf(data, opt){
       var o = currentOpt();
       if (!o.cols.length || !o.subjects.length){ msg.textContent = 'Escolha pelo menos uma avaliação e uma disciplina.'; return; }
       if (kind === 'xlsx'){ var b = await buildXlsx(DATA, o); await saveFile(fileBase(DATA) + '.xlsx', b, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); }
+      else if (kind === 'graf'){
+        if (!DATA.columns.some(function(c){ return c.kind === 'nota' && c.temDados; })){ msg.textContent = 'Ainda não há notas lançadas para montar os gráficos.'; return; }
+        var gp = await buildCharts(DATA, o); await saveFile(fileBase(DATA).replace(/^acompanhamento-/, 'graficos-') + '.pdf', gp, 'application/pdf');
+      }
       else { var p = await buildPdf(DATA, o); await saveFile(fileBase(DATA) + '.pdf', p, 'application/pdf'); }
       msg.textContent = 'Pronto! Arquivo baixado.';
     } catch (e){ console.error(e); msg.textContent = 'Erro ao gerar: ' + (e.message || e); }
   }
   $('bXlsx').onclick = function(){ exp('xlsx'); };
   $('bPdf').onclick = function(){ exp('pdf'); };
+  $('bGraf').onclick = function(){ exp('graf'); };
 })();
 </script>
 
